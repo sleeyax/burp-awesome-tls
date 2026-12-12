@@ -6,18 +6,35 @@ on:
   push:
     tags:
       - 'v*'
+  workflow_call:
+    inputs:
+      tag:
+        description: Tag to release, created at ref if it doesn't exist yet.
+        type: string
+        required: true
+      ref:
+        description: Commit to build.
+        type: string
+        required: true
 jobs:
   build:
     name: Build binaries
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+      # xgo images trail Go patch releases, so pick the image by the go directive and let GOTOOLCHAIN=auto fetch the exact toolchain inside it.
+      - name: Read Go version from go.mod
+        id: go
+        working-directory: ./src-go/server
+        run: echo "version=$(awk '$1 == "go" { print $2; exit }' go.mod)" >> "$GITHUB_OUTPUT"
       - name: Execute CGO builds using XGO
         uses: crazy-max/ghaction-xgo@v4
         # docs: https://github.com/marketplace/actions/golang-cgo-cross-compiler#inputs
         with:
           xgo_version: latest
-          go_version: 1.24.1
+          go_version: ${{ steps.go.outputs.version }}
           dest: build
           pkg: cmd
           prefix: server
@@ -65,6 +82,8 @@ jobs:
             jar: macos-amd64
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || github.sha }}
       - name: Download jar files
         uses: actions/download-artifact@v8
         with:
@@ -88,6 +107,8 @@ jobs:
     name: Release binaries
     needs: smoke-test
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Download jar files
         uses: actions/download-artifact@v8
@@ -95,9 +116,14 @@ jobs:
           name: jars
           path: jars
       - name: Upload binaries
-        uses: xresloader/upload-to-github-release@v1
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          file: "./jars/*.jar"
-          tags: true
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+          REF: ${{ inputs.ref || github.sha }}
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" jars/*.jar --clobber
+          else
+            gh release create "$TAG" jars/*.jar --target "$REF" --generate-notes
+          fi

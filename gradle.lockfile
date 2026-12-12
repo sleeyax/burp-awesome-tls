@@ -1,0 +1,14 @@
+# This is a Gradle generated file for dependency locking.
+# Manual edits can break the build and are not advised.
+# This file is expected to be part of source control.
+# To regenerate this file, run: ./gradlew :dependencies --write-locks
+asm:asm-commons:3.0=runtimeClasspath
+asm:asm-tree:3.0=runtimeClasspath
+asm:asm:3.0=runtimeClasspath
+com.google.code.gson:gson:2.15.0=runtimeClasspath
+com.google.errorprone:error_prone_annotations:2.50.0=runtimeClasspath
+com.intellij:forms_rt:7.0.3=runtimeClasspath
+com.jgoodies:forms:1.1-preview=runtimeClasspath
+jdom:jdom:1.0=runtimeClasspath
+net.java.dev.jna:jna:5.19.1=runtimeClasspath
+empty=

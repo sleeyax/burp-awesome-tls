@@ -2,5 +2,62 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
     "config:recommended"
-  ]
+  ],
+  "labels": [
+    "dependencies"
+  ],
+  "dependencyDashboardApproval": true,
+  "platformAutomerge": false,
+  "postUpdateOptions": [
+    "gomodTidy"
+  ],
+  "packageRules": [
+    {
+      "description": "bogdanfinn's libraries bring the TLS fingerprints and HTTP/TLS fixes this extension exists for.",
+      "matchPackageNames": [
+        "github.com/bogdanfinn/**"
+      ],
+      "groupName": "bogdanfinn",
+      "dependencyDashboardApproval": false,
+      "minimumReleaseAge": "3 days",
+      "addLabels": [
+        "release"
+      ]
+    },
+    {
+      "matchPackageNames": [
+        "github.com/bogdanfinn/**"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch"
+      ],
+      "automerge": true
+    },
+    {
+      "description": "Go patch releases are mostly security fixes to the standard library compiled into the native library, and vulnerability alerts don't cover them.",
+      "matchManagers": [
+        "gomod"
+      ],
+      "matchDepTypes": [
+        "toolchain"
+      ],
+      "matchUpdateTypes": [
+        "patch"
+      ],
+      "groupName": "security",
+      "dependencyDashboardApproval": false,
+      "automerge": true,
+      "addLabels": [
+        "release"
+      ]
+    }
+  ],
+  "vulnerabilityAlerts": {
+    "groupName": "security",
+    "automerge": true,
+    "addLabels": [
+      "release"
+    ]
+  }
 }
