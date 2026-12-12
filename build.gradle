@@ -17,6 +17,11 @@ dependencies {
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
+// Only the classpath bundled into the jar is locked, so gradle.lockfile changes exactly when the shipped Java dependencies do.
+configurations.runtimeClasspath {
+    resolutionStrategy.activateDependencyLocking()
+}
+
 test {
     useJUnitPlatform {
         excludeTags 'native'
