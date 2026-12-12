@@ -1,8 +1,8 @@
 name: Auto release
 
-# pull_request_target gives fork PRs a token that can release too; only the merged commit on main is ever built.
+# Fork PRs get a read-only token here, so a release-labelled PR from a fork has to be released by pushing a tag.
 on:
-  pull_request_target:
+  pull_request:
     types: [ closed ]
     branches: [ main ]
     paths:
