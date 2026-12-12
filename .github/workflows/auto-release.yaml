@@ -1,0 +1,42 @@
+name: Auto release
+
+# pull_request_target gives fork PRs a token that can release too; only the merged commit on main is ever built.
+on:
+  pull_request_target:
+    types: [ closed ]
+    branches: [ main ]
+    paths:
+      - src-go/server/go.mod
+      - src-go/server/go.sum
+      - gradle.lockfile
+
+# Serialises releases so two merges can't claim the same version, without letting unrelated closed PRs cancel a queued release.
+concurrency:
+  group: ${{ github.event.pull_request.merged && contains(github.event.pull_request.labels.*.name, 'release') && 'auto-release' || github.run_id }}
+
+jobs:
+  version:
+    name: Pick next patch version
+    if: github.event.pull_request.merged && contains(github.event.pull_request.labels.*.name, 'release')
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.next.outputs.tag }}
+    steps:
+      - id: next
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          latest=$(gh release view --json tagName --jq .tagName)
+          IFS=. read -r major minor patch <<< "${latest#v}"
+          echo "tag=v$major.$minor.$((patch + 1))" >> "$GITHUB_OUTPUT"
+
+  release:
+    name: Release
+    needs: version
+    permissions:
+      contents: write
+    uses: ./.github/workflows/release.yaml
+    with:
+      tag: ${{ needs.version.outputs.tag }}
+      ref: ${{ github.event.pull_request.merge_commit_sha }}
