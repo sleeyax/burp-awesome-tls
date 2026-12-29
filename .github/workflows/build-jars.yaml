@@ -1,0 +1,53 @@
+name: Build jars
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: Commit to build, defaults to the commit of the calling event.
+        type: string
+        required: false
+jobs:
+  build:
+    name: Build binaries
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+      # xgo images trail Go patch releases, so pick the image by the go directive and let GOTOOLCHAIN=auto fetch the exact toolchain inside it.
+      - name: Read Go version from go.mod
+        id: go
+        working-directory: ./src-go/server
+        run: echo "version=$(awk '$1 == "go" { print $2; exit }' go.mod)" >> "$GITHUB_OUTPUT"
+      - name: Execute CGO builds using XGO
+        uses: crazy-max/ghaction-xgo@v4
+        # docs: https://github.com/marketplace/actions/golang-cgo-cross-compiler#inputs
+        with:
+          xgo_version: latest
+          go_version: ${{ steps.go.outputs.version }}
+          dest: build
+          pkg: cmd
+          prefix: server
+          targets: windows/386,windows/amd64,linux/386,linux/amd64,linux/arm,linux/arm64,darwin/amd64,darwin/arm64
+          # Prints the build commands as compilation progresses (default false)
+          x: true
+          ldflags: -w
+          buildmode: c-shared
+          working_dir: ./src-go/server
+      - name: Set up JDK
+        uses: actions/setup-java@v6
+        with:
+          java-version: '25'
+          distribution: 'temurin'
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+      - name: Build cross-platform jar files
+        shell: sh
+        run: ./build.sh
+      - name: Store jar files
+        uses: actions/upload-artifact@v7
+        with:
+          name: jars
+          path: ./build/libs/*.jar
+          if-no-files-found: error
