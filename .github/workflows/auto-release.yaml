@@ -10,33 +10,43 @@ on:
       - src-go/server/go.sum
       - gradle.lockfile
 
-# Serialises releases so two merges can't claim the same version, without letting unrelated closed PRs cancel a queued release.
-concurrency:
-  group: ${{ github.event.pull_request.merged && contains(github.event.pull_request.labels.*.name, 'release') && 'auto-release' || github.run_id }}
-
 jobs:
-  version:
-    name: Pick next patch version
+  tag:
+    name: Tag next patch version
     if: github.event.pull_request.merged && contains(github.event.pull_request.labels.*.name, 'release')
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     outputs:
-      tag: ${{ steps.next.outputs.tag }}
+      tag: ${{ steps.tag.outputs.tag }}
     steps:
-      - id: next
+      # GITHUB_TOKEN can only create a tag on a branch head, so the tag is created right after the merge, before main moves on.
+      # Versions count tags rather than releases, so a tag whose build failed is not claimed twice, and a tag another merge claimed first is retried with the next number.
+      - id: tag
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          SHA: ${{ github.event.pull_request.merge_commit_sha }}
         run: |
-          latest=$(gh release view --json tagName --jq .tagName)
-          IFS=. read -r major minor patch <<< "${latest#v}"
-          echo "tag=v$major.$minor.$((patch + 1))" >> "$GITHUB_OUTPUT"
+          for attempt in 1 2 3 4 5; do
+            latest=$(gh api --paginate "repos/$GH_REPO/git/matching-refs/tags/v" --jq '.[].ref | ltrimstr("refs/tags/")' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1)
+            IFS=. read -r major minor patch <<< "${latest#v}"
+            tag="v$major.$minor.$((patch + 1))"
+            if out=$(gh api "repos/$GH_REPO/git/refs" -f ref="refs/tags/$tag" -f sha="$SHA" 2>&1); then
+              echo "tag=$tag" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            grep -q 'Reference already exists' <<< "$out" || { echo "$out" >&2; exit 1; }
+          done
+          echo "Could not claim a free tag after $attempt attempts" >&2
+          exit 1
 
   release:
     name: Release
-    needs: version
+    needs: tag
     permissions:
       contents: write
     uses: ./.github/workflows/release.yaml
     with:
-      tag: ${{ needs.version.outputs.tag }}
+      tag: ${{ needs.tag.outputs.tag }}
       ref: ${{ github.event.pull_request.merge_commit_sha }}
