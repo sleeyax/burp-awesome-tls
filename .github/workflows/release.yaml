@@ -76,11 +76,9 @@ jobs:
             jar: linux-arm64
           - runner: windows-latest
             jar: windows-amd64
-          - runner: macos-latest
-            jar: macos-arm64
           - runner: macos-15-intel
             jar: macos-amd64
-    steps:
+    steps: &smoke-test-steps
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref || github.sha }}
@@ -102,6 +100,18 @@ jobs:
       - name: Test fat jar
         shell: bash
         run: ./gradlew nativeTest --rerun -PextensionJar=jars/Burp-Awesome-TLS-fat.jar
+
+  # Hosted macOS arm64 runners can stay at capacity until GitHub cancels the queued job, so this one does not gate the release.
+  smoke-test-macos-arm64:
+    name: Smoke test ${{ matrix.jar }} (non-blocking)
+    needs: build
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      matrix:
+        include:
+          - runner: macos-latest
+            jar: macos-arm64
+    steps: *smoke-test-steps
 
   release:
     name: Release binaries
