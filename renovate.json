@@ -13,6 +13,15 @@
   ],
   "packageRules": [
     {
+      "description": "Mend-hosted Renovate gets rate limited by Maven Central, and any failed lookup stops Renovate from updating group branches.",
+      "matchDatasources": [
+        "maven"
+      ],
+      "registryUrls": [
+        "https://maven-central.storage-download.googleapis.com/maven2/"
+      ]
+    },
+    {
       "description": "bogdanfinn's libraries bring the TLS fingerprints and HTTP/TLS fixes this extension exists for.",
       "matchPackageNames": [
         "github.com/bogdanfinn/**"
