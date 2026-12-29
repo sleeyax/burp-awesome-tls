@@ -50,7 +50,7 @@ jobs:
           java-version: '25'
           distribution: 'temurin'
       - name: Setup Gradle
-        uses: gradle/gradle-build-action@v3
+        uses: gradle/actions/setup-gradle@v6
       - name: Build cross-platform jar files
         shell: sh
         run: ./build.sh
@@ -95,7 +95,7 @@ jobs:
           java-version: '25'
           distribution: 'temurin'
       - name: Setup Gradle
-        uses: gradle/gradle-build-action@v3
+        uses: gradle/actions/setup-gradle@v6
       - name: Test platform jar
         shell: bash
         run: ./gradlew nativeTest -PextensionJar=jars/Burp-Awesome-TLS-${{ matrix.jar }}.jar
